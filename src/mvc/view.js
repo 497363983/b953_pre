@@ -246,7 +246,92 @@ const enableNextTurnButton = () => {
   const nextButton = document.querySelector('.ui-nextButton');
   nextButton.addEventListener('click', startTurn);
 };
-const startTurn = () => {};
+const startTurn = () => {
+  if (startTurn.isComputerActing) {
+    return;
+  }
+
+  const nextButton = document.querySelector('.ui-nextButton');
+  const grids = Array.from(document.querySelectorAll('.grid-outerContainer'));
+  const innerGrids = Array.from(
+    document.querySelectorAll('.grid-innerContainer')
+  );
+  const instructionsEl = document.querySelector('.results-instructions');
+
+  const players = [p1, p2];
+  const bothHumans = p1.isHuman && p2.isHuman;
+  const anyTurnStarted = p1.currentTurn || p2.currentTurn;
+  const isIntermissionActive = innerGrids.some((grid) =>
+    grid.classList.contains('grid-innerContainer-transition')
+  );
+
+  if (bothHumans && anyTurnStarted && !isIntermissionActive) {
+    grids.forEach((grid) => grid.classList.add('grid-unclickable'));
+    innerGrids.forEach((grid) =>
+      grid.classList.add('grid-innerContainer-transition')
+    );
+    return;
+  }
+
+  if (bothHumans && isIntermissionActive) {
+    innerGrids.forEach((grid) =>
+      grid.classList.remove('grid-innerContainer-transition')
+    );
+  }
+
+  switchTurns();
+
+  const playerIndex = players.findIndex((p) => p.currentTurn);
+  const player = players[playerIndex];
+  const enemy = players[1 - playerIndex];
+
+  if (isRoundZero()) {
+    if (instructionsEl) {
+      instructionsEl.classList.remove('results-instructions-hidden');
+    }
+    startRoundZero();
+    return;
+  }
+
+  if (instructionsEl) {
+    instructionsEl.classList.add('results-instructions-hidden');
+  }
+
+  grids.forEach((grid) => grid.classList.add('grid-unclickable'));
+
+  const enemyGridElement = grids[1 - playerIndex];
+  if (player.isHuman) {
+    enemyGridElement.classList.remove('grid-unclickable');
+    return;
+  }
+
+  startTurn.isComputerActing = true;
+  const computerMoveDelayMs = 900;
+  const autoAdvanceDelayMs = 650;
+
+  window.setTimeout(() => {
+    const [row, col] = controller.pickComputerMove(player, enemy);
+    const targetSpace = enemyGridElement.querySelector(
+      `.grid-space[data-row="${row}"][data-col="${col}"]`
+    );
+
+    if (targetSpace) {
+      attackHandler(enemyGridElement, player, enemy, targetSpace);
+    }
+
+    nextButton.classList.add('ui-nextButton-unclickable');
+    startTurn.isComputerActing = false;
+
+    const matchResultEl = document.querySelector('.grid-matchResult');
+    if (matchResultEl && !matchResultEl.classList.contains('grid-matchResult-hidden')) {
+      return;
+    }
+
+    window.setTimeout(() => {
+      startTurn();
+    }, autoAdvanceDelayMs);
+  }, computerMoveDelayMs);
+};
 const switchTurns = () => {
   const nextButton = document.querySelector('.ui-nextButton');
   const grids = Array.from(document.querySelectorAll('.grid-outerContainer'));
